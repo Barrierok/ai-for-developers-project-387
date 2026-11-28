@@ -40,8 +40,6 @@ jobs:
       pull-requests: read
     outputs:
       allowed: ${{ steps.budget.outputs.allowed }}
-      failure_reason: ${{ steps.failure.outputs.reason }}
-      head_sha: ${{ steps.budget.outputs.head_sha }}
       reason: ${{ steps.budget.outputs.reason }}
     steps:
       - name: Checkout repository
@@ -54,7 +52,6 @@ jobs:
         id: budget
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
@@ -62,11 +59,9 @@ jobs:
         run: |
           allowed=false
           reason=""
-          head_sha="$HEAD_SHA"
           attempt=0
 
           if [[ "$IS_PR" == "true" ]]; then
-            head_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
             attempt=$(
               gh api "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
                 --paginate \
@@ -85,13 +80,11 @@ jobs:
 
           {
             echo "allowed=$allowed"
-            echo "head_sha=$head_sha"
             echo "reason=$reason"
           } >> "$GITHUB_OUTPUT"
-          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT allowed=$allowed reason=${reason:-none} sha=$head_sha"
+          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT allowed=$allowed reason=${reason:-none}"
 
       - name: Run OpenCode
-        id: run_opencode
         if: steps.budget.outputs.allowed == 'true'
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
@@ -101,18 +94,6 @@ jobs:
           model: kimi-code-plan-global/kimi-for-coding
           mentions: /opencode,/oc
           share: false
-
-      - name: Classify agent failure
-        id: failure
-        if: failure()
-        env:
-          AGENT_OUTCOME: ${{ steps.run_opencode.outcome }}
-        run: |
-          reason=infra
-          if [[ "$AGENT_OUTCOME" == "failure" ]]; then
-            reason=agent_failed
-          fi
-          echo "reason=$reason" >> "$GITHUB_OUTPUT"
 
   report:
     needs: opencode
@@ -130,31 +111,26 @@ jobs:
       pull-requests: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      HEAD_SHA: ${{ needs.opencode.outputs.head_sha || github.sha }}
+      HEAD_SHA: ${{ github.sha }}
       IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
       ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
       OPENCODE_ALLOWED: ${{ needs.opencode.outputs.allowed }}
-      OPENCODE_FAILURE_REASON: ${{ needs.opencode.outputs.failure_reason }}
       PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
       REPOSITORY: ${{ github.repository }}
       RUN_ID: ${{ github.run_id }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Publish terminal status without model
+        shell: bash
         run: |
-          reason="$PREFLIGHT_REASON"
-          if [[ -z "$reason" ]]; then
-            reason="$OPENCODE_FAILURE_REASON"
-          fi
-
           conclusion=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "opencode") | .conclusion')
-          if [[ -z "$reason" && "$conclusion" == "timed_out" ]]; then
+          if [[ -n "$PREFLIGHT_REASON" ]]; then
+            reason="$PREFLIGHT_REASON"
+          elif [[ "$conclusion" == "timed_out" ]]; then
             reason=timeout
-          fi
-          if [[ -z "$reason" && "$OPENCODE_ALLOWED" != "true" ]]; then
+          elif [[ "$OPENCODE_ALLOWED" != "true" ]]; then
             reason=infra
-          fi
-          if [[ -z "$reason" ]]; then
+          else
             reason=agent_failed
           fi
 

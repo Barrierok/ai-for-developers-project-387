@@ -39,64 +39,30 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Collect pull request context
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REPOSITORY: ${{ github.repository }}
-        shell: bash
-        run: |
-          context="$RUNNER_TEMP/pr-review-context.md"
-          {
-            echo '# Pull request'
-            echo
-            gh pr view "$PR_NUMBER" --json title,body,author,baseRefOid,headRefOid,url
-            echo
-            echo '# Diff'
-            echo
-            gh pr diff "$PR_NUMBER"
-            echo
-            echo '# CI results'
-            echo
-            gh pr checks "$PR_NUMBER" || true
-            echo
-            echo '# Discussion'
-            echo
-            gh pr view "$PR_NUMBER" --comments
-            echo
-            echo '# Inline review comments'
-            echo
-            gh api "repos/$REPOSITORY/pulls/$PR_NUMBER/comments?per_page=100"
-          } > "$context"
-
-          mapfile -t issue_numbers < <(
-            gh pr view "$PR_NUMBER" --json body --jq .body |
-              grep -Eo "github\.com/$REPOSITORY/issues/[0-9]+" |
-              grep -Eo '[0-9]+$' |
-              sort -nu
-          )
-          for issue_number in "${issue_numbers[@]}"; do
-            {
-              echo
-              echo "# Linked issue #$issue_number"
-              echo
-              gh api "repos/$REPOSITORY/issues/$issue_number"
-              echo
-              echo "# Comments on issue #$issue_number"
-              echo
-              gh api "repos/$REPOSITORY/issues/$issue_number/comments?per_page=100"
-            } >> "$context"
-          done
+      - run: npm ci
 
       - name: Generate independent review
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           OPENCODE_AUTO_SHARE: "false"
-          OPENCODE_CONFIG_CONTENT: >-
-            {"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"read","resource":"*.env.example","effect":"allow"}]}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          OPENCODE_CONFIG_CONTENT: |
+            {
+              "permissions": [
+                { "action": "*", "resource": "*", "effect": "deny" },
+                { "action": "read", "resource": "*", "effect": "allow" },
+                { "action": "glob", "resource": "*", "effect": "allow" },
+                { "action": "grep", "resource": "*", "effect": "allow" },
+                { "action": "shell", "resource": "gh pr view *", "effect": "allow" },
+                { "action": "shell", "resource": "gh pr diff *", "effect": "allow" },
+                { "action": "shell", "resource": "gh pr checks *", "effect": "allow" },
+                { "action": "shell", "resource": "gh issue view *", "effect": "allow" },
+                { "action": "read", "resource": "*.env", "effect": "deny" },
+                { "action": "read", "resource": "*.env.*", "effect": "deny" },
+                { "action": "read", "resource": "*.env.example", "effect": "allow" }
+              ]
+            }
         shell: bash
         run: |
           ./node_modules/.bin/opencode run \
@@ -104,7 +70,6 @@ jobs:
             --archived \
             --model kimi-code-plan-global/kimi-for-coding \
             --file REVIEW.md \
-            --file "$RUNNER_TEMP/pr-review-context.md" \
             "$(cat .github/opencode-review-prompt.md)" \
             > "$RUNNER_TEMP/opencode-review.md"
           test -s "$RUNNER_TEMP/opencode-review.md"
