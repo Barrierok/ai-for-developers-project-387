@@ -58,7 +58,37 @@ jobs:
           IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-        run: node scripts/opencode-budget.mjs
+        shell: bash
+        run: |
+          allowed=false
+          reason=""
+          head_sha="$HEAD_SHA"
+          attempt=0
+
+          if [[ "$IS_PR" == "true" ]]; then
+            head_sha=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+            attempt=$(
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
+                --paginate \
+                --jq ".workflow_runs[] | select(.display_title == \"opencode PR #$PR_NUMBER\" and .id != $GITHUB_RUN_ID) | .run_attempt" |
+                awk -v current="$GITHUB_RUN_ATTEMPT" '{ total += $1 } END { print total + current }'
+            )
+          fi
+
+          if [[ "$IS_PR" == "true" && "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
+            reason=limit_exhausted
+          elif [[ -z "$KIMI_API_KEY" ]]; then
+            reason=infra
+          else
+            allowed=true
+          fi
+
+          {
+            echo "allowed=$allowed"
+            echo "head_sha=$head_sha"
+            echo "reason=$reason"
+          } >> "$GITHUB_OUTPUT"
+          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT allowed=$allowed reason=${reason:-none} sha=$head_sha"
 
       - name: Run OpenCode
         id: run_opencode
