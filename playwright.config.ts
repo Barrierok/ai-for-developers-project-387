@@ -15,7 +15,7 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL,
-    trace: "retain-on-failure",
+    trace: process.env.CI ? "on" : "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },

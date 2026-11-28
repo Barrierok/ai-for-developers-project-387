@@ -6,11 +6,24 @@ on:
   pull_request_review_comment:
     types: [created]
 
+run-name: >-
+  opencode ${{
+    (
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+      (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode')) &&
+      (github.event.pull_request || github.event.issue.pull_request)
+    ) && format('PR #{0}', github.event.issue.number || github.event.pull_request.number) ||
+    format('other #{0}', github.event.issue.number || github.event.pull_request.number)
+  }}
+
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
+
+env:
+  PR_RUN_LIMIT: "3"
 
 jobs:
   opencode:
@@ -20,9 +33,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       id-token: write
       issues: write
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.budget.outputs.allowed }}
+      failure_reason: ${{ steps.failure.outputs.reason }}
+      head_sha: ${{ steps.budget.outputs.head_sha }}
+      reason: ${{ steps.budget.outputs.reason }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -30,7 +50,19 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Check PR budget before model
+        id: budget
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: node scripts/opencode-budget.mjs
+
       - name: Run OpenCode
+        id: run_opencode
+        if: steps.budget.outputs.allowed == 'true'
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -39,3 +71,74 @@ jobs:
           model: kimi-code-plan-global/kimi-for-coding
           mentions: /opencode,/oc
           share: false
+
+      - name: Classify agent failure
+        id: failure
+        if: failure()
+        env:
+          AGENT_OUTCOME: ${{ steps.run_opencode.outcome }}
+        run: |
+          reason=infra
+          if [[ "$AGENT_OUTCOME" == "failure" ]]; then
+            reason=agent_failed
+          fi
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: opencode
+    if: >-
+      ${{
+        always() &&
+        needs.opencode.result != 'skipped' &&
+        (needs.opencode.outputs.allowed != 'true' || needs.opencode.result != 'success')
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HEAD_SHA: ${{ needs.opencode.outputs.head_sha || github.sha }}
+      IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+      ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      OPENCODE_ALLOWED: ${{ needs.opencode.outputs.allowed }}
+      OPENCODE_FAILURE_REASON: ${{ needs.opencode.outputs.failure_reason }}
+      PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
+      REPOSITORY: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Publish terminal status without model
+        run: |
+          reason="$PREFLIGHT_REASON"
+          if [[ -z "$reason" ]]; then
+            reason="$OPENCODE_FAILURE_REASON"
+          fi
+
+          conclusion=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "opencode") | .conclusion')
+          if [[ -z "$reason" && "$conclusion" == "timed_out" ]]; then
+            reason=timeout
+          fi
+          if [[ -z "$reason" && "$OPENCODE_ALLOWED" != "true" ]]; then
+            reason=infra
+          fi
+          if [[ -z "$reason" ]]; then
+            reason=agent_failed
+          fi
+
+          if [[ "$IS_PR" == "true" ]]; then
+            HEAD_SHA=$(gh pr view "$ISSUE_NUMBER" --json headRefOid --jq .headRefOid)
+          fi
+
+          gh issue comment "$ISSUE_NUMBER" --body "$(cat <<EOF
+          ## OpenCode: нужен человек
+
+          - Причина: \`$reason\`
+          - Head SHA: \`$HEAD_SHA\`
+          - [Логи запуска]($RUN_URL)
+
+          Автоматические повторные исправления не запускаются. Следующее действие выбирает человек.
+          EOF
+          )"

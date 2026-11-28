@@ -33,6 +33,19 @@ jobs:
           --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact requested revision
+        id: revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual_sha=$(git rev-parse HEAD)
+          echo "sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          echo "Expected: $EXPECTED_SHA"
+          echo "Actual:   $actual_sha"
+          test "$actual_sha" = "$EXPECTED_SHA"
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -47,10 +60,40 @@ jobs:
 
       # jactionlint 2.6.0 закреплён digest-ом образа в package.json.
       - name: Workflows, formatter, linter, types, API tests and e2e
+        id: check
         run: npm run check
         env:
           CI: "true"
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5433/calendar_test
+
+      - name: Record browser verification
+        if: always() && github.event_name == 'pull_request'
+        env:
+          ACTUAL_SHA: ${{ steps.revision.outputs.sha }}
+          CHECK_RESULT: ${{ steps.check.outcome }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > browser-proof.txt <<EOF
+          pr=$PR_NUMBER
+          expected_head_sha=$EXPECTED_SHA
+          actual_head_sha=$ACTUAL_SHA
+          result=$CHECK_RESULT
+          run=$RUN_URL
+          EOF
+
+      - name: Upload browser proof
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: |
+            browser-proof.txt
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
 
   build:
     runs-on: ubuntu-latest
