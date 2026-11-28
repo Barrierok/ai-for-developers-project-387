@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0 (2026-11-28)
+
+
+### Features
+
+* **github:** добавить автотриаж обращений ([#9](https://github.com/Barrierok/ai-for-developers-project-387/issues/9)) ([#10](https://github.com/Barrierok/ai-for-developers-project-387/issues/10)) ([4bfdf0a](https://github.com/Barrierok/ai-for-developers-project-387/commit/4bfdf0a01e0ed08019c794c0377dd35549521bc9))
+* **github:** настроить OpenCode по комментариям ([#2](https://github.com/Barrierok/ai-for-developers-project-387/issues/2)) ([#3](https://github.com/Barrierok/ai-for-developers-project-387/issues/3)) ([8866c79](https://github.com/Barrierok/ai-for-developers-project-387/commit/8866c793d9922549c23db2b6b24f01549a56bcfe))
+* перенести приложение из frontend-project-386 ([0ecc492](https://github.com/Barrierok/ai-for-developers-project-387/commit/0ecc49290d757dd535936c245317639ffa7c0e04))
+
+
+### Bug Fixes
+
+* **github:** не отменять OpenCode ответным комментарием ([#2](https://github.com/Barrierok/ai-for-developers-project-387/issues/2)) ([#5](https://github.com/Barrierok/ai-for-developers-project-387/issues/5)) ([2a675d6](https://github.com/Barrierok/ai-for-developers-project-387/commit/2a675d6af73539d343c29e613340e29ee2185340))
+* **github:** явно задать команды OpenCode ([#6](https://github.com/Barrierok/ai-for-developers-project-387/issues/6)) ([#7](https://github.com/Barrierok/ai-for-developers-project-387/issues/7)) ([f6d4cb7](https://github.com/Barrierok/ai-for-developers-project-387/commit/f6d4cb7d6536c093b5f69579cff6e2b0111e5f3e))
+
 ## [1.0.1](https://github.com/Barrierok/frontend-project-386/compare/v1.0.0...v1.0.1) (2026-11-20)
 
 
