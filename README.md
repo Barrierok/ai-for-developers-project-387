@@ -213,9 +213,9 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 
 ### Независимое авторевью PR
 
-`.github/workflows/opencode-review.yml` запускается на открытие и обновление доверенных PR из веток этого репозитория. Допускаются владельцы и участники с доверенной ролью, а также явно перечисленные `opencode-agent[bot]` и `github-actions[bot]`: общий фильтр против всех ботов отсутствует. Недоверенные fork-PR пропускаются и не получают `KIMI_API_KEY`; `pull_request_target` и OIDC здесь не используются.
+`.github/workflows/opencode-review.yml` запускается на открытие и обновление недрафтовых PR из веток этого репозитория, если автор — владелец репозитория или `opencode-agent[bot]`. Недоверенные fork-PR пропускаются и не получают `KIMI_API_KEY`; `pull_request_target` и OIDC здесь не используются.
 
-Обычный `opencode run --standalone --agent reviewer` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md), затем возвращает только текст. Контекст PR и связанных issues собирается заранее через read-only `gh`-команды; агент не получает GitHub token. Его инструкции и read-only права находятся в `.opencode/agents/reviewer.md`, а не внутри workflow. Отдельный шаг публикует текст как ревью через `gh pr review --comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут — 10 минут. `concurrency` отменяет устаревшее ревью того же PR.
+Обычный `opencode run --agent plan` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md). `OPENCODE_PERMISSION` запрещает изменения и разрешает только перечисленные read-only команды Git и `gh`. Вызов ограничен 180 секундами; из JSONL извлекается только итоговый Markdown. Отдельный шаг публикует его через `gh pr comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут job — 10 минут. `concurrency` отменяет устаревшее ревью того же PR.
 
 Новые PR используют `.github/pull_request_template.md`: связи и согласование, команды и прогоны с SHA, риск и обоснование глубины проверки, способ отката и влияние на данные.
 
