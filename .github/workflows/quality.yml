@@ -75,13 +75,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          cat > browser-proof.txt <<EOF
-          pr=$PR_NUMBER
-          expected_head_sha=$EXPECTED_SHA
-          actual_head_sha=$ACTUAL_SHA
-          result=$CHECK_RESULT
-          run=$RUN_URL
-          EOF
+          printf 'pr=%s\nexpected_head_sha=%s\nactual_head_sha=%s\nresult=%s\nrun=%s\n' \
+            "$PR_NUMBER" "$EXPECTED_SHA" "$ACTUAL_SHA" "$CHECK_RESULT" "$RUN_URL" > browser-proof.txt
 
       - name: Upload browser proof
         if: always() && github.event_name == 'pull_request'

@@ -119,13 +119,5 @@ jobs:
           fi
 
           HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
-          gh issue comment "$PR_NUMBER" --body "$(cat <<EOF
-          ## OpenCode: нужен человек
-
-          - Причина: \`$reason\`
-          - Head SHA: \`$HEAD_SHA\`
-          - [Логи запуска]($RUN_URL)
-
-          Автоматические повторные исправления не запускаются. Следующее действие выбирает человек.
-          EOF
-          )"
+          printf -v body '## OpenCode: нужен человек\n\n- Причина: %s\n- Head SHA: %s\n- [Логи запуска](%s)\n\nСледующее действие выбирает человек.\n' "$reason" "$HEAD_SHA" "$RUN_URL"
+          gh issue comment "$PR_NUMBER" --body "$body"
