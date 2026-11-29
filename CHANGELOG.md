@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0](https://github.com/Barrierok/ai-for-developers-project-387/compare/v1.0.0...v1.1.0) (2026-11-29)
+
+
+### Features
+
+* **github:** настроить безопасный цикл ревью PR ([#20](https://github.com/Barrierok/ai-for-developers-project-387/issues/20)) ([#21](https://github.com/Barrierok/ai-for-developers-project-387/issues/21)) ([ad2a4a7](https://github.com/Barrierok/ai-for-developers-project-387/commit/ad2a4a7a04a144967244bcca25edaea067679453))
+
+
+### Bug Fixes
+
+* **github:** передать токен интерактивному триажу ([#14](https://github.com/Barrierok/ai-for-developers-project-387/issues/14)) ([#15](https://github.com/Barrierok/ai-for-developers-project-387/issues/15)) ([87a7e5e](https://github.com/Barrierok/ai-for-developers-project-387/commit/87a7e5e28efecf21d006aa812f49faa168c4fc55))
+
 ## 1.0.0 (2026-11-28)
 
 
