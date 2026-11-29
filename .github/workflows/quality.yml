@@ -82,6 +82,7 @@ jobs:
             browser-proof.txt
             test-results/
             playwright-report/
+          overwrite: true
 
   build:
     runs-on: ubuntu-latest
