@@ -92,8 +92,6 @@ jobs:
             browser-proof.txt
             test-results/
             playwright-report/
-          if-no-files-found: warn
-          retention-days: 14
 
   build:
     runs-on: ubuntu-latest

@@ -33,7 +33,7 @@ jobs:
       issues: write
       pull-requests: read
     outputs:
-      allowed: ${{ steps.budget.outputs.allowed }}
+      budget_result: ${{ steps.budget.outcome }}
       reason: ${{ steps.budget.outputs.reason }}
     steps:
       - name: Checkout repository
@@ -51,7 +51,6 @@ jobs:
           PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         shell: bash
         run: |
-          allowed=false
           reason=""
           attempt=0
 
@@ -68,18 +67,13 @@ jobs:
             reason=limit_exhausted
           elif [[ -z "$KIMI_API_KEY" ]]; then
             reason=infra
-          else
-            allowed=true
           fi
 
-          {
-            echo "allowed=$allowed"
-            echo "reason=$reason"
-          } >> "$GITHUB_OUTPUT"
-          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT allowed=$allowed reason=${reason:-none}"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT reason=${reason:-none}"
 
       - name: Run OpenCode
-        if: steps.budget.outputs.allowed == 'true'
+        if: steps.budget.outputs.reason == ''
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -94,8 +88,9 @@ jobs:
     if: >-
       ${{
         always() &&
+        (github.event.pull_request || github.event.issue.pull_request) &&
         needs.opencode.result != 'skipped' &&
-        (needs.opencode.outputs.allowed != 'true' || needs.opencode.result != 'success')
+        (needs.opencode.outputs.reason != '' || needs.opencode.result != 'success')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -104,10 +99,8 @@ jobs:
       pull-requests: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      HEAD_SHA: ${{ github.sha }}
-      IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
-      ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-      OPENCODE_ALLOWED: ${{ needs.opencode.outputs.allowed }}
+      PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      BUDGET_RESULT: ${{ needs.opencode.outputs.budget_result }}
       OPENCODE_RESULT: ${{ needs.opencode.result }}
       PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -119,17 +112,14 @@ jobs:
             reason="$PREFLIGHT_REASON"
           elif [[ "$OPENCODE_RESULT" == "cancelled" ]]; then
             reason=timeout
-          elif [[ "$OPENCODE_ALLOWED" != "true" ]]; then
+          elif [[ "$BUDGET_RESULT" != "success" ]]; then
             reason=infra
           else
             reason=agent_failed
           fi
 
-          if [[ "$IS_PR" == "true" ]]; then
-            HEAD_SHA=$(gh pr view "$ISSUE_NUMBER" --json headRefOid --jq .headRefOid)
-          fi
-
-          gh issue comment "$ISSUE_NUMBER" --body "$(cat <<EOF
+          HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          gh issue comment "$PR_NUMBER" --body "$(cat <<EOF
           ## OpenCode: нужен человек
 
           - Причина: \`$reason\`
