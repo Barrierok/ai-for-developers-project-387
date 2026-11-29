@@ -57,6 +57,9 @@ npm run dev
 | `DATABASE_URL`      | Рантайм-подключение через shared pooler Supabase в transaction mode (порт 6543). |
 | `DIRECT_URL`        | Подключение для миграций и `pg_dump` — session mode (порт 5432) или прямой хост. |
 | `TEST_DATABASE_URL` | База интеграционных тестов: Docker `postgres:17` на порту 5433.                  |
+| `ADMIN_PASSWORD`    | Пароль владельца календаря для входа в админку (`/admin`).                       |
+
+Админка и процедуры владельца (`bookings.listUpcoming`, `eventTypes.create`) закрыты паролем: `src/proxy.ts` перенаправляет гостя без сессии на страницу входа `/login`. Пока `ADMIN_PASSWORD` не задан, доступ закрыт для всех; смена пароля инвалидирует выданные сессии. На Vercel переменная задаётся вместе с `DATABASE_URL`.
 
 `DATABASE_URL` и `DIRECT_URL` берутся в Supabase Dashboard → **Connect**. Пароль БД подставляется вместо `[YOUR-DATABASE-PASSWORD]`. На Vercel задаётся только `DATABASE_URL` (Production, Preview, Development); `DIRECT_URL` хранится как секрет GitHub-репозитория для workflow миграций. `TEST_DATABASE_URL` в облаке не нужна.
 
@@ -168,10 +171,10 @@ pg_restore --no-owner --no-privileges --clean --if-exists --dbname="$DIRECT_URL"
 ## Деплой
 
 1. Подключите репозиторий к Vercel; регион функций — `dub1` (`vercel.json`).
-2. Задайте `DATABASE_URL` для Production, Preview и Development.
+2. Задайте `DATABASE_URL` для Production, Preview и Development и `ADMIN_PASSWORD` для Production.
 3. Выключите Vercel Authentication (Settings → Deployment Protection): гости заходят без входа.
 4. Перед мержем/деплоем примените миграции и сиды workflow **db-migrate**; Vercel задеплоит `main`.
-5. Проверьте `/`, `/booking` и `/admin` без авторизации.
+5. Проверьте `/` и `/booking` без входа, а `/admin` — что перенаправляет на `/login`, и войдите по `ADMIN_PASSWORD`.
 
 Секреты в репозитории не хранятся: `.env.local` в `.gitignore`, шаблон — `.env.example`.
 

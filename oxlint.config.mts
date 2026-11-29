@@ -104,6 +104,9 @@ export default defineConfig({
         "sonarjs/no-identical-functions": "off",
         "sonarjs/no-duplicate-string": "off",
 
+        // Пароли в тестах — фикстуры, а не секреты
+        "sonarjs/no-hardcoded-passwords": "off",
+
         "eslint/no-console": "off",
       },
     },

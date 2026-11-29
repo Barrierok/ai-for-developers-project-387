@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { e2eAdminPassword } from "./e2e/auth";
 import { e2eDatabaseUrl } from "./e2e/database";
 
 const port = Number(process.env.E2E_PORT ?? 3100);
@@ -29,6 +30,7 @@ export default defineConfig({
     timeout: 300_000,
     env: {
       ...process.env,
+      ADMIN_PASSWORD: e2eAdminPassword,
       DATABASE_URL: e2eDatabaseUrl,
       NEXT_DIST_DIR: ".next-e2e",
       NEXT_TELEMETRY_DISABLED: "1",

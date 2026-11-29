@@ -30,6 +30,11 @@
 - Транспорт — RPC oRPC: `POST /api/rpc/<router>/<procedure>`; `RPCHandler` маршрутизирует по именам процедур. `.route({ method, path })` не используем — метаданные никем не читаются (ADR 0003).
 - OpenAPI, TypeSpec и генерация SDK не входят в проект. При появлении внешнего потребителя — отдельное решение с `OpenAPIHandler`, а не «задел» в контракте.
 
+## Доступ владельца
+
+- Админка `/admin` и процедуры владельца (`bookings.listUpcoming`, `eventTypes.create`) закрыты общим паролем `ADMIN_PASSWORD`: `src/proxy.ts` (в Next.js 16 middleware называется proxy) перенаправляет гостя без сессии на `/login`. Процедуры гостя (`eventTypes.list`, `availability.get`, `bookings.create`) остаются публичными.
+- Сессия — httpOnly-cookie с хэшем пароля (`src/lib/auth.ts`); вход — server action в `src/app/login/actions.ts`. Без `ADMIN_PASSWORD` доступ закрыт для всех.
+
 ## UI
 
 - shadcn настроен на стиль `base-sera` с примитивами Base UI (`@base-ui/react`), а не Radix: композиция через проп `render`, не `asChild`. Различия — `.agents/skills/shadcn/rules/base-vs-radix.md`.

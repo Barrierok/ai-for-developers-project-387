@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { scheduling } from "../src/lib/config";
 import { formatPlaces } from "../src/lib/format";
+import { loginAsOwner } from "./auth";
 
 const eventTypeTitle = "Звонок на 30 минут";
 const guest = {
@@ -63,7 +64,7 @@ test("гость занимает свободный слот, а владеле
   });
 
   await test.step("владелец видит запись в списке предстоящих", async () => {
-    await page.goto("/admin");
+    await loginAsOwner(page);
 
     await expect(page.getByRole("heading", { level: 1, name: "Админка" })).toBeVisible();
 
