@@ -25,10 +25,13 @@ test("гость занимает свободный слот, а владеле
 
     // Панель доступности перезагружается при смене типа события.
     await expect(page.getByLabel("Загрузка свободных дней")).toBeHidden();
-    await expect(daysCalendar(page)).toBeVisible();
+    await expect(page.getByRole("group", { name: "Дни окна записи" })).toBeVisible();
   });
 
-  const freeDay = daysCalendar(page).locator("button:enabled").first();
+  const freeDay = page
+    .getByRole("group", { name: "Дни окна записи" })
+    .locator("button:enabled")
+    .first();
   const freeSlot = page
     .getByRole("group", { name: "Свободные слоты" })
     .locator("button:enabled")
