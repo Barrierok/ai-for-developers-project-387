@@ -67,22 +67,17 @@ jobs:
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
           echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT reason=${reason:-none}"
 
-      - name: Install dependencies
-        if: steps.budget.outcome == 'success' && steps.budget.outputs.reason == ''
-        shell: bash
-        run: npm ci
-
       - name: Run OpenCode
         if: steps.budget.outcome == 'success' && steps.budget.outputs.reason == ''
+        uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
-          MODEL: kimi-code-plan-global/kimi-for-coding
-          VARIANT: max
-          MENTIONS: /opencode,/oc
-          SHARE: "false"
-        shell: bash
-        run: npx opencode github run
+        with:
+          model: kimi-code-plan-global/kimi-for-coding
+          variant: max
+          mentions: /opencode,/oc
+          share: false
 
   report:
     needs: opencode
