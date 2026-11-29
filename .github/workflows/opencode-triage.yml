@@ -38,6 +38,7 @@ jobs:
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
         with:
           model: kimi-code-plan-global/kimi-for-coding
+          variant: max
           share: false
           prompt: |
             Разбери обращение по скиллу triage, предложи следующий шаг, код пока не меняй.
