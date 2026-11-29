@@ -69,17 +69,16 @@ jobs:
         env:
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           OPENCODE_AUTO_SHARE: "false"
-          OPENCODE_CONFIG_CONTENT: >-
-            {"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"read","resource":"*.env.example","effect":"allow"}]}
         shell: bash
         run: |
           ./node_modules/.bin/opencode run \
             --standalone \
             --archived \
+            --agent reviewer \
             --model kimi-code-plan-global/kimi-for-coding \
             --file REVIEW.md \
             --file "$RUNNER_TEMP/pr-review-context.md" \
-            "$(cat .github/opencode-review-prompt.md)" \
+            "Проведи независимое ревью этого PR по своим инструкциям." \
             > "$RUNNER_TEMP/opencode-review.md"
           test -s "$RUNNER_TEMP/opencode-review.md"
 

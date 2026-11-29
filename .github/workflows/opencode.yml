@@ -7,14 +7,8 @@ on:
     types: [created]
 
 run-name: >-
-  opencode ${{
-    (
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
-      (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode')) &&
-      (github.event.pull_request || github.event.issue.pull_request)
-    ) && format('PR #{0}', github.event.issue.number || github.event.pull_request.number) ||
-    format('other #{0}', github.event.issue.number || github.event.pull_request.number)
-  }}
+  opencode ${{ (github.event.pull_request || github.event.issue.pull_request) && 'PR' || 'other' }}
+  #${{ github.event.issue.number || github.event.pull_request.number }}
 
 permissions: {}
 
@@ -65,7 +59,7 @@ jobs:
             attempt=$(
               gh api "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
                 --paginate \
-                --jq ".workflow_runs[] | select(.display_title == \"opencode PR #$PR_NUMBER\" and .id != $GITHUB_RUN_ID) | .run_attempt" |
+                --jq ".workflow_runs[] | select(.display_title == \"opencode PR #$PR_NUMBER\" and .conclusion != \"skipped\" and .id != $GITHUB_RUN_ID) | .run_attempt" |
                 awk -v current="$GITHUB_RUN_ATTEMPT" '{ total += $1 } END { print total + current }'
             )
           fi
@@ -106,7 +100,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
-      actions: read
       issues: write
       pull-requests: read
     env:
@@ -115,18 +108,16 @@ jobs:
       IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
       ISSUE_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
       OPENCODE_ALLOWED: ${{ needs.opencode.outputs.allowed }}
+      OPENCODE_RESULT: ${{ needs.opencode.result }}
       PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
-      REPOSITORY: ${{ github.repository }}
-      RUN_ID: ${{ github.run_id }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Publish terminal status without model
         shell: bash
         run: |
-          conclusion=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "opencode") | .conclusion')
           if [[ -n "$PREFLIGHT_REASON" ]]; then
             reason="$PREFLIGHT_REASON"
-          elif [[ "$conclusion" == "timed_out" ]]; then
+          elif [[ "$OPENCODE_RESULT" == "cancelled" ]]; then
             reason=timeout
           elif [[ "$OPENCODE_ALLOWED" != "true" ]]; then
             reason=infra
