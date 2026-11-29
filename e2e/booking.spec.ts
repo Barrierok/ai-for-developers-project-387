@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const eventTypeTitle = "Звонок на 30 минут";
 const guest = {
@@ -117,4 +117,91 @@ test("на широком экране календарь дней остаёт�
     expect(secondRow[index].width).toBe(card.width);
     expect(Math.abs(secondRow[index].x - card.x)).toBeLessThanOrEqual(1);
   }
+});
+
+test.describe("календарь дней на экране 360px", () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+
+  const openCalendar = async (page: Page) => {
+    await page.goto("/booking");
+
+    const calendar = page.getByRole("group", { name: "Дни окна записи" });
+    await expect(calendar).toBeVisible();
+
+    return calendar;
+  };
+
+  test("область нажатия каждой карточки дня — не уже 48px", async ({ page }) => {
+    const calendar = await openCalendar(page);
+
+    const widths = await calendar
+      .getByRole("button")
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+
+    expect(widths).toHaveLength(14);
+    for (const width of widths) {
+      expect(Math.round(width * 100) / 100).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+  test("все 14 дней достижимы горизонтальной прокруткой, последний нажимается", async ({
+    page,
+  }) => {
+    const calendar = await openCalendar(page);
+
+    const dayButtons = calendar.getByRole("button");
+    await expect(dayButtons).toHaveCount(14);
+
+    // Лента шире экрана и прокручивается горизонтально.
+    const { clientWidth, scrollWidth } = await calendar.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(scrollWidth).toBeGreaterThan(clientWidth);
+
+    const lastDay = dayButtons.nth(13);
+    await lastDay.scrollIntoViewIfNeeded();
+    await expect(lastDay).toBeInViewport();
+
+    await lastDay.click();
+    await expect(lastDay).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("каждая карточка показывает полный счётчик мест без усечения и переноса", async ({
+    page,
+  }) => {
+    const calendar = await openCalendar(page);
+
+    const counters = await calendar.getByRole("button").evaluateAll((buttons) =>
+      buttons.map((button) => {
+        // Полный текст счётчика — это вывод formatPlaces: «нет», «N место», «N места», «N мест».
+        const pattern = /^(нет|\d+ место|\d+ места|\d+ мест)$/;
+        const counter = [...button.querySelectorAll("span")].find((span) =>
+          pattern.test(span.textContent?.trim() ?? ""),
+        );
+
+        if (!counter) {
+          return { found: false as const };
+        }
+
+        const counterRect = counter.getBoundingClientRect();
+        const buttonRect = button.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(counter).lineHeight);
+
+        return {
+          found: true as const,
+          singleLine: counterRect.height <= lineHeight + 2,
+          insideButton:
+            counterRect.left >= buttonRect.left - 1 && counterRect.right <= buttonRect.right + 1,
+        };
+      }),
+    );
+
+    expect(counters).toHaveLength(14);
+    for (const counter of counters) {
+      expect(counter.found).toBe(true);
+      expect(counter.singleLine).toBe(true);
+      expect(counter.insideButton).toBe(true);
+    }
+  });
 });
