@@ -51,6 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout -k 10s 420s ./node_modules/.bin/opencode run --print-logs --log-level info --model kimi-code-plan-global/kimi-for-coding --agent reviewer --format json \
+            --file REVIEW.md \
             "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
             < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
           jq -sr 'map(select(.type == "text") | .part.text) | last // empty' \
