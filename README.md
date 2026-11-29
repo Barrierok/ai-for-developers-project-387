@@ -128,7 +128,7 @@ npm run test:e2e
 
 Если `TEST_DATABASE_URL` уже задан (например, в CI), Docker не запускается, а используется существующий Postgres. E2E входит в `npm run check`, поэтому отдельный шаг в CI не нужен.
 
-Для PR job `quality` проверяет не временный merge-коммит, а точный `pull_request.head.sha`: после checkout он записывает и сравнивает `git rev-parse HEAD`. В CI Playwright сохраняет trace также для успешных сценариев. Артефакт `browser-pr-<номер>-<sha>` содержит результат, фактический SHA, ссылку на прогон, trace и отчёты. После нового push нужно открыть артефакт нового head: прежний артефакт остаётся доказательством только прежней версии. Секрет модели в `quality` не передаётся.
+Для PR job `quality` проверяет не временный merge-коммит, а точный `pull_request.head.sha`: после checkout он записывает и сравнивает `git rev-parse HEAD`. В CI Playwright сохраняет trace также для успешных сценариев. Артефакт `browser-pr-<номер>-<sha>` содержит результат, фактический SHA, trace и отчёты. После нового push нужно открыть артефакт нового head: прежний артефакт остаётся доказательством только прежней версии. Секрет модели в `quality` не передаётся.
 
 ```bash
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/calendar_test npx playwright test

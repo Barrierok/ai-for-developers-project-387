@@ -71,12 +71,7 @@ jobs:
         env:
           ACTUAL_SHA: ${{ steps.revision.outputs.sha }}
           CHECK_RESULT: ${{ steps.check.outcome }}
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          printf 'pr=%s\nexpected_head_sha=%s\nactual_head_sha=%s\nresult=%s\nrun=%s\n' \
-            "$PR_NUMBER" "$EXPECTED_SHA" "$ACTUAL_SHA" "$CHECK_RESULT" "$RUN_URL" > browser-proof.txt
+        run: printf 'head_sha=%s\nresult=%s\n' "$ACTUAL_SHA" "$CHECK_RESULT" > browser-proof.txt
 
       - name: Upload browser proof
         if: always() && github.event_name == 'pull_request'

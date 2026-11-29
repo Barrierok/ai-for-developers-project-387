@@ -6,9 +6,7 @@ on:
   pull_request_review_comment:
     types: [created]
 
-run-name: >-
-  opencode ${{ (github.event.pull_request || github.event.issue.pull_request) && 'PR' || 'other' }}
-  #${{ github.event.issue.number || github.event.pull_request.number }}
+run-name: opencode PR #${{ github.event.issue.number || github.event.pull_request.number }}
 
 permissions: {}
 
@@ -18,6 +16,8 @@ concurrency:
 
 env:
   PR_RUN_LIMIT: "3"
+  PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+  IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
 
 jobs:
   opencode:
@@ -36,8 +36,7 @@ jobs:
       budget_result: ${{ steps.budget.outcome }}
       reason: ${{ steps.budget.outputs.reason }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -46,14 +45,10 @@ jobs:
         id: budget
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
-          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         shell: bash
         run: |
-          reason=""
-          attempt=0
-
+          attempt=1
           if [[ "$IS_PR" == "true" ]]; then
             attempt=$(
               gh api "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
@@ -63,12 +58,12 @@ jobs:
             )
           fi
 
-          if [[ "$IS_PR" == "true" && "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
+          reason=""
+          if [[ "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
             reason=limit_exhausted
           elif [[ -z "$KIMI_API_KEY" ]]; then
             reason=infra
           fi
-
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
           echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT reason=${reason:-none}"
 
@@ -95,11 +90,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
-      issues: write
-      pull-requests: read
+      pull-requests: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
       BUDGET_RESULT: ${{ needs.opencode.outputs.budget_result }}
       OPENCODE_RESULT: ${{ needs.opencode.result }}
       PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
@@ -120,4 +113,4 @@ jobs:
 
           HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
           printf -v body '## OpenCode: нужен человек\n\n- Причина: %s\n- Head SHA: %s\n- [Логи запуска](%s)\n\nСледующее действие выбирает человек.\n' "$reason" "$HEAD_SHA" "$RUN_URL"
-          gh issue comment "$PR_NUMBER" --body "$body"
+          gh pr comment "$PR_NUMBER" --body "$body"
