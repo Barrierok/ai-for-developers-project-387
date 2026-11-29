@@ -51,7 +51,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level info --model kimi-code-plan-global/kimi-for-coding#max --agent reviewer --format json \
+          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level INFO --model kimi-code-plan-global/kimi-for-coding --variant max --agent reviewer --format json \
             --file REVIEW.md \
             "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
             < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
