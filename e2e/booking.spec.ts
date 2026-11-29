@@ -1,10 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { scheduling } from "../src/lib/config";
+import { formatPlaces } from "../src/lib/format";
+
 const eventTypeTitle = "Звонок на 30 минут";
 const guest = {
   name: "Гость E2E",
   email: "guest-e2e@example.com",
 };
+
+const daysCalendar = (page: Page) => page.getByRole("group", { name: "Дни окна записи" });
 
 test("гость занимает свободный слот, а владелец видит запись в админке", async ({ page }) => {
   await test.step("гость открывает календарь и выбирает тип события", async () => {
@@ -20,13 +25,10 @@ test("гость занимает свободный слот, а владеле
 
     // Панель доступности перезагружается при смене типа события.
     await expect(page.getByLabel("Загрузка свободных дней")).toBeHidden();
-    await expect(page.getByRole("group", { name: "Дни окна записи" })).toBeVisible();
+    await expect(daysCalendar(page)).toBeVisible();
   });
 
-  const freeDay = page
-    .getByRole("group", { name: "Дни окна записи" })
-    .locator("button:enabled")
-    .first();
+  const freeDay = daysCalendar(page).locator("button:enabled").first();
   const freeSlot = page
     .getByRole("group", { name: "Свободные слоты" })
     .locator("button:enabled")
@@ -74,12 +76,13 @@ test("на широком экране календарь дней остаёт�
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/booking");
 
-  const calendar = page.getByRole("group", { name: "Дни окна записи" });
+  const calendar = daysCalendar(page);
   await expect(calendar).toBeVisible();
 
   const dayButtons = calendar.getByRole("button");
-  await expect(dayButtons).toHaveCount(14);
+  await expect(dayButtons).toHaveCount(scheduling.windowDays);
 
+  // Координаты округлены до пикселя: карточки одного ряда делят y, колонки — x.
   const cards = await dayButtons.evaluateAll((buttons) =>
     buttons.map((button) => {
       const rect = button.getBoundingClientRect();
@@ -125,7 +128,7 @@ test.describe("календарь дней на экране 360px", () => {
   const openCalendar = async (page: Page) => {
     await page.goto("/booking");
 
-    const calendar = page.getByRole("group", { name: "Дни окна записи" });
+    const calendar = daysCalendar(page);
     await expect(calendar).toBeVisible();
 
     return calendar;
@@ -138,8 +141,9 @@ test.describe("календарь дней на экране 360px", () => {
       .getByRole("button")
       .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
 
-    expect(widths).toHaveLength(14);
+    expect(widths).toHaveLength(scheduling.windowDays);
     for (const width of widths) {
+      // Округление до сотых — защита от субпиксельных дробей движка.
       expect(Math.round(width * 100) / 100).toBeGreaterThanOrEqual(48);
     }
   });
@@ -150,7 +154,7 @@ test.describe("календарь дней на экране 360px", () => {
     const calendar = await openCalendar(page);
 
     const dayButtons = calendar.getByRole("button");
-    await expect(dayButtons).toHaveCount(14);
+    await expect(dayButtons).toHaveCount(scheduling.windowDays);
 
     // Лента шире экрана и прокручивается горизонтально.
     const { clientWidth, scrollWidth } = await calendar.evaluate((element) => ({
@@ -159,10 +163,13 @@ test.describe("календарь дней на экране 360px", () => {
     }));
     expect(scrollWidth).toBeGreaterThan(clientWidth);
 
-    const lastDay = dayButtons.nth(13);
-    await lastDay.scrollIntoViewIfNeeded();
-    await expect(lastDay).toBeInViewport();
+    // Каждый день окна записи докручивается до видимой области.
+    for (const dayButton of await dayButtons.all()) {
+      await dayButton.scrollIntoViewIfNeeded();
+      await expect(dayButton).toBeInViewport();
+    }
 
+    const lastDay = dayButtons.nth(scheduling.windowDays - 1);
     await lastDay.click();
     await expect(lastDay).toHaveAttribute("aria-pressed", "true");
   });
@@ -172,36 +179,39 @@ test.describe("календарь дней на экране 360px", () => {
   }) => {
     const calendar = await openCalendar(page);
 
+    // Единственный источник текста счётчика — formatPlaces (SPEC §7.1).
+    const expectedCounters = new Set(
+      Array.from({ length: 100 }, (_, count) => formatPlaces(count)),
+    );
+
     const counters = await calendar.getByRole("button").evaluateAll((buttons) =>
       buttons.map((button) => {
-        // Полный текст счётчика — это вывод formatPlaces: «нет», «N место», «N места», «N мест».
-        const pattern = /^(нет|\d+ место|\d+ места|\d+ мест)$/;
-        const counter = [...button.querySelectorAll("span")].find((span) =>
-          pattern.test(span.textContent?.trim() ?? ""),
-        );
-
-        if (!counter) {
-          return { found: false as const };
-        }
-
+        // Счётчик — последний span карточки, после подписи дня.
+        const spans = button.querySelectorAll("span");
+        const counter = spans[spans.length - 1];
         const counterRect = counter.getBoundingClientRect();
         const buttonRect = button.getBoundingClientRect();
         const lineHeight = Number.parseFloat(getComputedStyle(counter).lineHeight);
 
         return {
-          found: true as const,
+          text: counter.textContent?.trim() ?? "",
           singleLine: counterRect.height <= lineHeight + 2,
           insideButton:
             counterRect.left >= buttonRect.left - 1 && counterRect.right <= buttonRect.right + 1,
+          // scrollWidth/scrollHeight больше клиентских — текст обрезан или скрыт.
+          notClipped:
+            counter.scrollWidth <= counter.clientWidth + 1 &&
+            counter.scrollHeight <= counter.clientHeight + 1,
         };
       }),
     );
 
-    expect(counters).toHaveLength(14);
+    expect(counters).toHaveLength(scheduling.windowDays);
     for (const counter of counters) {
-      expect(counter.found).toBe(true);
+      expect(expectedCounters.has(counter.text)).toBe(true);
       expect(counter.singleLine).toBe(true);
       expect(counter.insideButton).toBe(true);
+      expect(counter.notClipped).toBe(true);
     }
   });
 });
