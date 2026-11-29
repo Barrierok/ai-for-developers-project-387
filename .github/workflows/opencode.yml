@@ -6,11 +6,18 @@ on:
   pull_request_review_comment:
     types: [created]
 
+run-name: opencode PR #${{ github.event.issue.number || github.event.pull_request.number }}
+
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
+
+env:
+  PR_RUN_LIMIT: "3"
+  PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+  IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
 
 jobs:
   opencode:
@@ -20,17 +27,48 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       id-token: write
       issues: write
+      pull-requests: read
+    outputs:
+      budget_result: ${{ steps.budget.outcome }}
+      reason: ${{ steps.budget.outputs.reason }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Check PR budget before model
+        id: budget
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+        shell: bash
+        run: |
+          attempt=1
+          if [[ "$IS_PR" == "true" ]]; then
+            attempt=$(
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/opencode.yml/runs?per_page=100" \
+                --paginate \
+                --jq ".workflow_runs[] | select(.display_title == \"opencode PR #$PR_NUMBER\" and .conclusion != \"skipped\" and .id != $GITHUB_RUN_ID) | .run_attempt" |
+                awk -v current="$GITHUB_RUN_ATTEMPT" '{ total += $1 } END { print total + current }'
+            )
+          fi
+
+          reason=""
+          if [[ "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
+            reason=limit_exhausted
+          elif [[ -z "$KIMI_API_KEY" ]]; then
+            reason=infra
+          fi
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT reason=${reason:-none}"
+
       - name: Run OpenCode
+        if: steps.budget.outcome == 'success' && steps.budget.outputs.reason == ''
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -39,3 +77,40 @@ jobs:
           model: kimi-code-plan-global/kimi-for-coding
           mentions: /opencode,/oc
           share: false
+
+  report:
+    needs: opencode
+    if: >-
+      ${{
+        always() &&
+        (github.event.pull_request || github.event.issue.pull_request) &&
+        needs.opencode.result != 'skipped' &&
+        (needs.opencode.outputs.reason != '' || needs.opencode.result != 'success')
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BUDGET_RESULT: ${{ needs.opencode.outputs.budget_result }}
+      OPENCODE_RESULT: ${{ needs.opencode.result }}
+      PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Publish terminal status without model
+        shell: bash
+        run: |
+          if [[ -n "$PREFLIGHT_REASON" ]]; then
+            reason="$PREFLIGHT_REASON"
+          elif [[ "$OPENCODE_RESULT" == "cancelled" ]]; then
+            reason=timeout
+          elif [[ "$BUDGET_RESULT" != "success" ]]; then
+            reason=infra
+          else
+            reason=agent_failed
+          fi
+
+          HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+          printf -v body '## OpenCode: нужен человек\n\n- Причина: %s\n- Head SHA: %s\n- [Логи запуска](%s)\n\nСледующее действие выбирает человек.\n' "$reason" "$HEAD_SHA" "$RUN_URL"
+          gh pr comment "$PR_NUMBER" --body "$body"

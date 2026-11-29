@@ -128,6 +128,8 @@ npm run test:e2e
 
 Если `TEST_DATABASE_URL` уже задан (например, в CI), Docker не запускается, а используется существующий Postgres. E2E входит в `npm run check`, поэтому отдельный шаг в CI не нужен.
 
+Для PR job `quality` проверяет не временный merge-коммит, а точный `pull_request.head.sha`: после checkout он записывает и сравнивает `git rev-parse HEAD`. В CI Playwright сохраняет trace также для успешных сценариев. Артефакт `browser-pr-<номер>-<sha>` содержит результат, фактический SHA, trace и отчёты. После нового push нужно открыть артефакт нового head: прежний артефакт остаётся доказательством только прежней версии. Секрет модели в `quality` не передаётся.
+
 ```bash
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/calendar_test npx playwright test
 ```
@@ -199,9 +201,23 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 - **Команды**: комментарий должен содержать `/oc` или `/opencode`; остальной текст — задание агенту (например, `/oc explain this issue` или `/oc дополни README и создай PR`).
 - **Доверенные авторы**: агент запускается только для комментариев с `author_association` `OWNER`, `MEMBER` или `COLLABORATOR`; комментарии остальных участников игнорируются.
 - **Модель**: `kimi-code-plan-global/kimi-for-coding`, ключ `KIMI_API_KEY` хранится в секретах репозитория; публикация сессий выключена (`share: false`).
-- **Безопасность и ограничения**: job получает минимальные права (`contents: read`, `id-token: write`), таймаут — 15 минут; параллельные запуски по одному issue/PR сериализуются через `concurrency` без отмены текущего.
+- **Безопасность и ограничения**: модельный job получает `actions: read`, `contents: read`, `id-token: write`, `issues: write`, `pull-requests: read`, таймаут — 15 минут; параллельные запуски по одному issue/PR сериализуются через `concurrency` без отмены текущего.
 
 Запуски и логи: [Actions → opencode](https://github.com/Barrierok/ai-for-developers-project-387/actions/workflows/opencode.yml).
+
+### Предел запусков на PR
+
+Перед моделью шаг preflight в том же job с `actions: read` и `pull-requests: read` проверяет бюджет: **3 допущенные команды человека на PR**. Общие и построчные комментарии используют общий счётчик. Считаются попытки по истории запусков Actions и `run_attempt`, поэтому Re-run, отмена и таймаут тоже расходуют попытку. Токен не может изменять историю Actions; комментарии PR не являются источником счётчика.
+
+После исчерпания модель не вызывается. Отдельный job без модели публикует причину `limit_exhausted`, последний head SHA, ссылку на логи и статус «нужен человек». Ошибки классифицируются как `timeout`, `infra` или `agent_failed`; автоматического цикла исправлений нет. Команды в обычных issue не расходуют бюджет PR.
+
+### Независимое авторевью PR
+
+`.github/workflows/opencode-review.yml` запускается на открытие и обновление недрафтовых PR из веток этого репозитория, если автор — владелец репозитория или `opencode-agent[bot]`. Недоверенные fork-PR пропускаются и не получают `KIMI_API_KEY`; `pull_request_target` и OIDC здесь не используются.
+
+Обычный `opencode run --agent reviewer` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md). Инструкции и разрешённые read-only команды Git и `gh` записаны в `.opencode/agents/reviewer.md` — это поддерживаемый CLI способ ограничить агента. Вызов ограничен 480 секундами; из JSONL извлекается только итоговый Markdown. Отдельный шаг публикует его через `gh pr comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут job — 10 минут. `concurrency` отменяет устаревшее ревью того же PR.
+
+Новые PR используют `.github/pull_request_template.md`: связи и согласование, команды и прогоны с SHA, риск и обоснование глубины проверки, способ отката и влияние на данные.
 
 ## Релизы
 

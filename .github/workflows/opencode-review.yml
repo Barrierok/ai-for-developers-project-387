@@ -1,0 +1,66 @@
+name: OpenCode PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: opencode-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        github.event.pull_request.user.login == github.repository_owner ||
+        github.event.pull_request.user.login == 'opencode-agent[bot]'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: write
+      statuses: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install OpenCode
+        run: npm ci
+
+      - name: Review with OpenCode CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level info --model kimi-code-plan-global/kimi-for-coding --agent reviewer --format json \
+            --file REVIEW.md \
+            "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
+            < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
+          jq -sr 'map(select(.type == "text") | .part.text) | last // empty' \
+            "$RUNNER_TEMP/opencode-review.jsonl" > "$RUNNER_TEMP/opencode-review.md"
+          test -s "$RUNNER_TEMP/opencode-review.md"
+
+      - name: Publish review summary
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/opencode-review.md"
