@@ -1,7 +1,8 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { availabilitySchema, bookingSchema } from "@/contract/schemas";
+import { availabilitySchema, bookingSchema, eventTypeSchema } from "@/contract/schemas";
 import { eventTypes } from "@/db/schema";
 import { router } from "@/server/router";
 import { buildEventType } from "@/test-utils/fixtures";
@@ -25,7 +26,7 @@ function request(procedure: string, body: unknown): Request {
   });
 }
 
-async function handle(procedure: string, body: unknown) {
+async function handle(procedure: string, body: unknown, { owner = false } = {}) {
   if (!db) {
     throw new Error("TEST_DATABASE_URL не задан");
   }
@@ -34,7 +35,7 @@ async function handle(procedure: string, body: unknown) {
 
   return handler.handle(request(procedure, body), {
     prefix: "/api/rpc",
-    context: { db, now: () => NOW },
+    context: { db, now: () => NOW, owner },
   });
 }
 
@@ -204,16 +205,83 @@ describe.skipIf(!testDatabaseUrl)("RPCHandler", () => {
   });
 
   it("отвечает 409 EVENT_TYPE_EXISTS на дубль слага", async () => {
-    const { response } = await handle("eventTypes/create", {
-      id: "call-30",
-      title: "Дубль",
-      durationMinutes: 30,
-    });
+    const { response } = await handle(
+      "eventTypes/create",
+      {
+        id: "call-30",
+        title: "Дубль",
+        durationMinutes: 30,
+      },
+      { owner: true },
+    );
 
     expect(response?.status).toBe(409);
 
     const json: unknown = await response?.json();
     expect(json).toMatchObject({ json: { code: "EVENT_TYPE_EXISTS" } });
+  });
+
+  it("отвечает 401 UNAUTHORIZED на bookings.listUpcoming без владельца", async () => {
+    const { response } = await handle("bookings/listUpcoming", {});
+
+    expect(response?.status).toBe(401);
+
+    const json: unknown = await response?.json();
+    expect(json).toMatchObject({ json: { code: "UNAUTHORIZED" } });
+  });
+
+  it("отвечает 401 UNAUTHORIZED на eventTypes.create без владельца", async () => {
+    const { response } = await handle("eventTypes/create", {
+      id: "call-45",
+      title: "Звонок на 45 минут",
+      durationMinutes: 45,
+    });
+
+    expect(response?.status).toBe(401);
+
+    const json: unknown = await response?.json();
+    expect(json).toMatchObject({ json: { code: "UNAUTHORIZED" } });
+  });
+
+  it("отвечает 200 и лентой предстоящих записей владельцу", async () => {
+    await handle("bookings/create", validInput);
+
+    const { response } = await handle("bookings/listUpcoming", {}, { owner: true });
+
+    expect(response?.status).toBe(200);
+
+    const json: unknown = await response?.json();
+    const bookings = z.array(bookingSchema).parse(rpcBody(json));
+
+    expect(bookings).toHaveLength(1);
+    expect(bookings[0]).toMatchObject({
+      guestName: "Иван",
+      guestEmail: "ivan@example.com",
+      eventType: { id: "call-30" },
+    });
+  });
+
+  it("отвечает 200 и созданным типом события владельцу", async () => {
+    const { response } = await handle(
+      "eventTypes/create",
+      {
+        id: "call-45",
+        title: "Звонок на 45 минут",
+        durationMinutes: 45,
+      },
+      { owner: true },
+    );
+
+    expect(response?.status).toBe(200);
+
+    const json: unknown = await response?.json();
+    const eventType = eventTypeSchema.parse(rpcBody(json));
+
+    expect(eventType).toMatchObject({
+      id: "call-45",
+      title: "Звонок на 45 минут",
+      durationMinutes: 45,
+    });
   });
 
   it("отвечает 503 SLOT_TIMEOUT при превышении statement_timeout", async () => {

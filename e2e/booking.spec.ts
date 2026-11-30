@@ -87,6 +87,23 @@ test("гость занимает свободный слот, а владеле
     await expect(feed).toContainText(eventTypeTitle);
     await expect(feed).toContainText(slotTime);
   });
+
+  await test.step("владелец создаёт тип события", async () => {
+    await page.getByRole("button", { name: "Новый тип" }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByLabel("Слаг").fill("call-e2e");
+    await dialog.getByLabel("Название").fill("Звонок E2E");
+    await dialog.getByRole("button", { name: "Создать тип события" }).click();
+
+    await expect(dialog).toBeHidden();
+
+    const createdType = page.getByRole("button", { name: /Звонок E2E/ });
+    await expect(createdType).toBeVisible();
+    await expect(createdType.getByText("Новый")).toBeVisible();
+  });
 });
 
 test.describe("вход владельца", () => {

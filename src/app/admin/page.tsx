@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 async function AdminContent() {
   await connection();
 
-  const client = createServerClient();
+  const client = createServerClient({ owner: true });
   const [eventTypes, bookings] = await Promise.all([
     client.eventTypes.list(),
     client.bookings.listUpcoming(),
