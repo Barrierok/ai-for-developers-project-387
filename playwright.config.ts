@@ -29,6 +29,7 @@ export default defineConfig({
     timeout: 300_000,
     env: {
       ...process.env,
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? "e2e-owner-password",
       DATABASE_URL: e2eDatabaseUrl,
       NEXT_DIST_DIR: ".next-e2e",
       NEXT_TELEMETRY_DISABLED: "1",

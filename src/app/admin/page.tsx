@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { logout } from "@/app/login/actions";
 import { AdminExperience } from "@/components/admin/admin-experience";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ownerProfile } from "@/lib/config";
 import { createServerClient } from "@/server/client";
@@ -43,13 +45,21 @@ export default function AdminPage() {
   return (
     <main className="flex-1">
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-16 sm:py-20">
-        <div className="flex flex-col gap-3">
-          <h1 className="font-heading text-4xl font-extrabold tracking-tight uppercase sm:text-5xl">
-            {title}
-          </h1>
-          <p className="text-lg leading-relaxed text-muted-foreground">
-            {ownerProfile.name} · {ownerProfile.email}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-3">
+            <h1 className="font-heading text-4xl font-extrabold tracking-tight uppercase sm:text-5xl">
+              {title}
+            </h1>
+            <p className="text-lg leading-relaxed text-muted-foreground">
+              {ownerProfile.name} · {ownerProfile.email}
+            </p>
+          </div>
+
+          <form action={logout}>
+            <Button type="submit" variant="outline">
+              Выйти
+            </Button>
+          </form>
         </div>
 
         <Suspense fallback={<AdminSkeleton />}>

@@ -8,8 +8,18 @@ const guest = {
   name: "Гость E2E",
   email: "guest-e2e@example.com",
 };
+const adminPassword = process.env.ADMIN_PASSWORD ?? "e2e-owner-password";
 
 const daysCalendar = (page: Page) => page.getByRole("group", { name: "Дни окна записи" });
+
+const loginAsOwner = async (page: Page) => {
+  await page.goto("/login");
+  await page.getByLabel("Пароль").fill(adminPassword);
+  await page.getByRole("button", { name: "Войти" }).click();
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Админка" })).toBeVisible();
+};
 
 test("гость занимает свободный слот, а владелец видит запись в админке", async ({ page }) => {
   await test.step("гость открывает календарь и выбирает тип события", async () => {
@@ -62,6 +72,10 @@ test("гость занимает свободный слот, а владеле
     await expect(page.getByText(slotTime).first()).toBeVisible();
   });
 
+  await test.step("владелец входит по паролю", async () => {
+    await loginAsOwner(page);
+  });
+
   await test.step("владелец видит запись в списке предстоящих", async () => {
     await page.goto("/admin");
 
@@ -72,6 +86,58 @@ test("гость занимает свободный слот, а владеле
     await expect(feed).toContainText(guest.email);
     await expect(feed).toContainText(eventTypeTitle);
     await expect(feed).toContainText(slotTime);
+  });
+});
+
+test.describe("вход владельца", () => {
+  test("без сессии /admin перенаправляет на /login", async ({ page }) => {
+    await page.goto("/admin");
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Вход" })).toBeVisible();
+  });
+
+  test("неверный пароль показывает ошибку и не ставит cookie", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Пароль").fill("неверный-пароль");
+    await page.getByRole("button", { name: "Войти" }).click();
+
+    await expect(page).toHaveURL(/\/login$/);
+    // На странице два role=alert: наша ошибка и route-announcer Next.js.
+    await expect(page.getByRole("alert").filter({ hasText: "Неверный пароль" })).toBeVisible();
+
+    const cookies = await page.context().cookies();
+    expect(cookies.find((cookie) => cookie.name === "owner_session")).toBeUndefined();
+  });
+
+  test("подделанная cookie не открывает /admin", async ({ page }) => {
+    await page.goto("/login");
+
+    // Валидный по форме, но не по подписи токен: HMAC не сходится.
+    const forgedExpiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    const forgedToken = `${forgedExpiry}.${"0".repeat(64)}`;
+    await page
+      .context()
+      .addCookies([{ name: "owner_session", value: forgedToken, url: new URL(page.url()).origin }]);
+
+    await page.goto("/admin");
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Вход" })).toBeVisible();
+  });
+
+  test("выход очищает сессию, и /admin снова редиректит на /login", async ({ page }) => {
+    await loginAsOwner(page);
+
+    await page.getByRole("button", { name: "Выйти" }).click();
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Вход" })).toBeVisible();
+
+    await page.goto("/admin");
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Вход" })).toBeVisible();
   });
 });
 
