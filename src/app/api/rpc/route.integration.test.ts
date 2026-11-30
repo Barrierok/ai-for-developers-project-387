@@ -121,6 +121,47 @@ describe.skipIf(!testDatabaseUrl)("RPC route", () => {
     expect(json).toMatchObject({ json: { code: "UNAUTHORIZED" } });
   });
 
+  it("отвечает 401 на eventTypes.create без cookie", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/rpc/eventTypes/create", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          json: { id: "call-45", title: "Звонок на 45 минут", durationMinutes: 45 },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+
+    const json: unknown = await response.json();
+    expect(json).toMatchObject({ json: { code: "UNAUTHORIZED" } });
+  });
+
+  it("отвечает 200 на eventTypes.create с валидной cookie", async () => {
+    const secret = "route-integration-secret";
+    vi.stubEnv("ADMIN_PASSWORD", secret);
+    const token = await createSessionToken(secret);
+
+    const response = await POST(
+      new Request("http://localhost/api/rpc/eventTypes/create", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie: `${SESSION_COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({
+          json: { id: "call-45", title: "Звонок на 45 минут", durationMinutes: 45 },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+
+    const json: unknown = await response.json();
+    expect(json).toMatchObject({ json: { id: "call-45" } });
+  });
+
   it("createServerClient вызывает роутер в процессе", async () => {
     const types = await createServerClient().eventTypes.list();
 

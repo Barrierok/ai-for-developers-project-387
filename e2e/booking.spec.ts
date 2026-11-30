@@ -127,6 +127,19 @@ test.describe("вход владельца", () => {
     expect(cookies.find((cookie) => cookie.name === "owner_session")).toBeUndefined();
   });
 
+  test("вход ставит httpOnly-cookie на ~7 дней", async ({ page }) => {
+    await loginAsOwner(page);
+
+    const cookies = await page.context().cookies();
+    const session = cookies.find((cookie) => cookie.name === "owner_session");
+
+    expect(session).toBeDefined();
+    expect(session?.httpOnly).toBe(true);
+
+    const expectedExpiry = Date.now() / 1000 + 7 * 24 * 60 * 60;
+    expect(Math.abs((session?.expires ?? 0) - expectedExpiry)).toBeLessThan(300);
+  });
+
   test("подделанная cookie не открывает /admin", async ({ page }) => {
     await page.goto("/login");
 
