@@ -94,6 +94,7 @@ jobs:
       pull-requests: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
       BUDGET_RESULT: ${{ needs.opencode.outputs.budget_result }}
       OPENCODE_RESULT: ${{ needs.opencode.result }}
       PREFLIGHT_REASON: ${{ needs.opencode.outputs.reason }}
