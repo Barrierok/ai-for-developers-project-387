@@ -23,6 +23,10 @@ export const contract = oc.router({
           status: 409,
           message: "Тип события с таким идентификатором уже существует",
         },
+        UNAUTHORIZED: {
+          status: 401,
+          message: "Требуется вход владельца календаря",
+        },
       }),
   },
   availability: {
@@ -52,6 +56,11 @@ export const contract = oc.router({
         },
         EVENT_TYPE_NOT_FOUND: { status: 404, message: "Тип события не найден" },
       }),
-    listUpcoming: oc.output(z.array(bookingSchema)),
+    listUpcoming: oc.output(z.array(bookingSchema)).errors({
+      UNAUTHORIZED: {
+        status: 401,
+        message: "Требуется вход владельца календаря",
+      },
+    }),
   },
 });

@@ -14,12 +14,15 @@ import {
 const pool = hasTestDatabase ? createTestPool() : undefined;
 const db = pool ? createTestDb(pool) : undefined;
 
-function client(now = new Date("2026-11-19T21:00:00.000Z")) {
+function client({
+  now = new Date("2026-11-19T21:00:00.000Z"),
+  owner = false,
+}: { now?: Date; owner?: boolean } = {}) {
   if (!db) {
     throw new Error("TEST_DATABASE_URL не задан");
   }
 
-  return createRouterClient(router, { context: { db, now: () => now } });
+  return createRouterClient(router, { context: { db, now: () => now, owner } });
 }
 
 describe.skipIf(!testDatabaseUrl)("eventTypes.list", () => {
@@ -145,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("bookings.create", () => {
     ).rejects.toMatchObject({ code: "SLOT_UNAVAILABLE" });
 
     await expect(
-      client(new Date("2026-11-20T07:00:00.000Z")).bookings.create(bookingInput()),
+      client({ now: new Date("2026-11-20T07:00:00.000Z") }).bookings.create(bookingInput()),
     ).rejects.toMatchObject({ code: "SLOT_UNAVAILABLE" });
   });
 
@@ -169,7 +172,7 @@ describe.skipIf(!testDatabaseUrl)("bookings.create", () => {
     const secondPool = createTestPool();
     const secondDb = createTestDb(secondPool);
     const secondClient = createRouterClient(router, {
-      context: { db: secondDb, now: () => new Date("2026-11-20T00:00:00.000Z") },
+      context: { db: secondDb, now: () => new Date("2026-11-20T00:00:00.000Z"), owner: false },
     });
 
     try {
@@ -222,7 +225,7 @@ describe.skipIf(!testDatabaseUrl)("bookings.listUpcoming", () => {
       }),
     ]);
 
-    const result = await client().bookings.listUpcoming();
+    const result = await client({ owner: true }).bookings.listUpcoming();
 
     expect(result.map(({ guestName }) => guestName)).toEqual(["Первый", "Второй"]);
     expect(result[0].eventType).toEqual({
@@ -235,7 +238,7 @@ describe.skipIf(!testDatabaseUrl)("bookings.listUpcoming", () => {
 
 describe.skipIf(!testDatabaseUrl)("eventTypes.create", () => {
   it("создаёт тип события и обрезает название", async () => {
-    const created = await client().eventTypes.create({
+    const created = await client({ owner: true }).eventTypes.create({
       id: "intro-45",
       title: "  Знакомство  ",
       description: "  ",
@@ -251,21 +254,25 @@ describe.skipIf(!testDatabaseUrl)("eventTypes.create", () => {
   });
 
   it("возвращает EVENT_TYPE_EXISTS на дубль слага", async () => {
-    await client().eventTypes.create({
+    await client({ owner: true }).eventTypes.create({
       id: "call-15",
       title: "Звонок",
       durationMinutes: 15,
     });
 
     await expect(
-      client().eventTypes.create({ id: "call-15", title: "Дубль", durationMinutes: 30 }),
+      client({ owner: true }).eventTypes.create({
+        id: "call-15",
+        title: "Дубль",
+        durationMinutes: 30,
+      }),
     ).rejects.toMatchObject({ code: "EVENT_TYPE_EXISTS" });
   });
 
   it("отклоняет границы длительности и формат слага", async () => {
     for (const durationMinutes of [4, 545]) {
       await expect(
-        client().eventTypes.create({
+        client({ owner: true }).eventTypes.create({
           id: `call-${durationMinutes}`,
           title: "Тип",
           durationMinutes,
@@ -274,16 +281,28 @@ describe.skipIf(!testDatabaseUrl)("eventTypes.create", () => {
     }
 
     await expect(
-      client().eventTypes.create({ id: "Bad Slug", title: "Тип", durationMinutes: 30 }),
+      client({ owner: true }).eventTypes.create({
+        id: "Bad Slug",
+        title: "Тип",
+        durationMinutes: 30,
+      }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("принимает границы 5 и 540 минут", async () => {
     await expect(
-      client().eventTypes.create({ id: "call-5", title: "Пять", durationMinutes: 5 }),
+      client({ owner: true }).eventTypes.create({
+        id: "call-5",
+        title: "Пять",
+        durationMinutes: 5,
+      }),
     ).resolves.toMatchObject({ durationMinutes: 5 });
     await expect(
-      client().eventTypes.create({ id: "call-540", title: "Девять часов", durationMinutes: 540 }),
+      client({ owner: true }).eventTypes.create({
+        id: "call-540",
+        title: "Девять часов",
+        durationMinutes: 540,
+      }),
     ).resolves.toMatchObject({ durationMinutes: 540 });
   });
 });

@@ -27,6 +27,10 @@ export const router = os.router({
       return rows.map(toEventType);
     }),
     create: os.eventTypes.create.handler(async ({ input, context, errors }) => {
+      if (!context.owner) {
+        throw errors.UNAUTHORIZED();
+      }
+
       const [created] = await context.db
         .insert(eventTypes)
         .values({
@@ -127,7 +131,11 @@ export const router = os.router({
 
       return toBooking(inserted, eventType);
     }),
-    listUpcoming: os.bookings.listUpcoming.handler(async ({ context }) => {
+    listUpcoming: os.bookings.listUpcoming.handler(async ({ context, errors }) => {
+      if (!context.owner) {
+        throw errors.UNAUTHORIZED();
+      }
+
       const rows = await context.db
         .select({ booking: bookings, eventType: eventTypes })
         .from(bookings)
