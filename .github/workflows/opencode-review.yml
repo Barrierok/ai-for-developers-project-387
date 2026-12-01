@@ -20,7 +20,7 @@ jobs:
         github.event.pull_request.user.login == 'opencode-agent[bot]'
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       actions: read
       checks: read
@@ -51,9 +51,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          timeout -k 10s 900s ./node_modules/.bin/opencode run --print-logs --log-level info --model opencode/deepseek-v4.1-flash#high --agent reviewer --format json \
+          timeout -k 10s 1200s ./node_modules/.bin/opencode run --print-logs --log-level info --model opencode/deepseek-v4.1-flash#high --agent reviewer --format json \
             --file REVIEW.md \
-            "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
+            "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Start with 'gh pr view $PR_NUMBER' and 'gh pr diff $PR_NUMBER'. Do not read .git, do not inspect branch graphs or tool versions, and do not run 'cd ... && git ...'. Limit exploration to the diff, files changed by it, and linked issues. Finish with the review as Markdown." \
             < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
           jq -sr 'map(select(.type == "text") | .part.text) | last // empty' \
             "$RUNNER_TEMP/opencode-review.jsonl" > "$RUNNER_TEMP/opencode-review.md"
