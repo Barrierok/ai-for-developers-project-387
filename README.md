@@ -201,7 +201,7 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 - **Команды**: комментарий должен содержать `/oc` или `/opencode`; остальной текст — задание агенту (например, `/oc explain this issue` или `/oc дополни README и создай PR`).
 - **Доверенные авторы**: агент запускается только для комментариев с `author_association` `OWNER`, `MEMBER` или `COLLABORATOR`; комментарии остальных участников игнорируются.
 - **Модель**: `opencode/deepseek-v4.1-flash`, ключ `OPENCODE_API_KEY` хранится в секретах репозитория; публикация сессий выключена (`share: false`).
-- **Безопасность и ограничения**: модельный job получает `actions: read`, `contents: read`, `id-token: write`, `issues: write`, `pull-requests: read`, таймаут — 15 минут; параллельные запуски по одному issue/PR сериализуются через `concurrency` без отмены текущего.
+- **Безопасность и ограничения**: модельный job получает `actions: read`, `contents: read`, `id-token: write`, `issues: write`, `pull-requests: write`, таймаут — 15 минут; параллельные запуски по одному issue/PR сериализуются через `concurrency` без отмены текущего. `pull-requests: write` нужен агенту, чтобы обновлять тело PR по шаблону и отвечать на построчные замечания; коммиты в ветку делает GitHub App `opencode-agent`.
 
 Запуски и логи: [Actions → opencode](https://github.com/Barrierok/ai-for-developers-project-387/actions/workflows/opencode.yml).
 

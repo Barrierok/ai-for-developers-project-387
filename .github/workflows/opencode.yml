@@ -31,7 +31,7 @@ jobs:
       contents: read
       id-token: write
       issues: write
-      pull-requests: read
+      pull-requests: write
     outputs:
       budget_result: ${{ steps.budget.outcome }}
       reason: ${{ steps.budget.outputs.reason }}
