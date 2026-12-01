@@ -20,7 +20,7 @@ jobs:
         github.event.pull_request.user.login == 'opencode-agent[bot]'
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       actions: read
       checks: read
@@ -51,7 +51,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level info --model opencode/deepseek-v4.1-flash#high --agent reviewer --format json \
+          timeout -k 10s 900s ./node_modules/.bin/opencode run --print-logs --log-level info --model opencode/deepseek-v4.1-flash#high --agent reviewer --format json \
             --file REVIEW.md \
             "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
             < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"

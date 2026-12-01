@@ -215,7 +215,7 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 
 `.github/workflows/opencode-review.yml` запускается на открытие и обновление недрафтовых PR из веток этого репозитория, если автор — владелец репозитория или `opencode-agent[bot]`. Недоверенные fork-PR пропускаются и не получают `OPENCODE_API_KEY`; `pull_request_target` и OIDC здесь не используются.
 
-Обычный `opencode run --agent reviewer` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md). Инструкции и разрешённые read-only команды Git и `gh` записаны в `.opencode/agents/reviewer.md` — это поддерживаемый CLI способ ограничить агента. Вызов ограничен 480 секундами; из JSONL извлекается только итоговый Markdown. Отдельный шаг публикует его через `gh pr comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут job — 10 минут. `concurrency` отменяет устаревшее ревью того же PR.
+Обычный `opencode run --agent reviewer` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md). Инструкции и разрешённые read-only команды Git и `gh` записаны в `.opencode/agents/reviewer.md` — это поддерживаемый CLI способ ограничить агента. Вызов ограничен 900 секундами; из JSONL извлекается только итоговый Markdown. Отдельный шаг публикует его через `gh pr comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут job — 20 минут. `concurrency` отменяет устаревшее ревью того же PR.
 
 Новые PR используют `.github/pull_request_template.md`: связи и согласование, команды и прогоны с SHA, риск и обоснование глубины проверки, способ отката и влияние на данные.
 
