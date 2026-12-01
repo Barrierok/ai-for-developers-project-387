@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS, verifySessionToken } from "@/server/auth";
@@ -76,6 +78,18 @@ describe("login", () => {
     });
 
     expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("сравнивает пароль constant-time: timingSafeEqual, без обычных !==/===", async () => {
+    const source = await readFile("src/app/login/actions.ts", "utf8");
+
+    expect(source).toMatch(/timingSafeEqual\(\s*password,\s*secret\s*\)/);
+
+    const equalityLines = source
+      .split("\n")
+      .filter((line) => /\bpassword\b/.test(line) && /(?:!==|===|==|!=)/.test(line));
+
+    expect(equalityLines).toEqual([expect.stringMatching(/typeof password !== "string"/)]);
   });
 });
 

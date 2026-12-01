@@ -6,6 +6,7 @@ import {
   createSessionToken,
   isOwnerAuthenticated,
   readSessionCookie,
+  timingSafeEqual,
   verifySessionToken,
 } from "./auth";
 
@@ -91,6 +92,22 @@ describe("readSessionCookie", () => {
     expect(readSessionCookie("theme=dark; other=1")).toBeUndefined();
     expect(readSessionCookie(null)).toBeUndefined();
     expect(readSessionCookie("")).toBeUndefined();
+  });
+});
+
+describe("timingSafeEqual", () => {
+  it("возвращает true для одинаковых строк", () => {
+    expect(timingSafeEqual("owner-secret", "owner-secret")).toBe(true);
+  });
+
+  it("возвращает false для строк равной длины с расхождением", () => {
+    expect(timingSafeEqual("owner-secret", "owner-secreT")).toBe(false);
+    expect(timingSafeEqual("owner-secret", "pwner-secret")).toBe(false);
+  });
+
+  it("возвращает false для строк разной длины", () => {
+    expect(timingSafeEqual("owner-secret", "owner-secret-longer")).toBe(false);
+    expect(timingSafeEqual("owner-secret", "")).toBe(false);
   });
 });
 

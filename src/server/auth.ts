@@ -26,7 +26,7 @@ async function hmacHex(secret: string, message: string): Promise<string> {
 }
 
 /** Сравнение без раннего выхода: время ответа не зависит от позиции расхождения. */
-function timingSafeEqual(a: string, b: string): boolean {
+export function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) {
     return false;
   }
