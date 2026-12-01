@@ -45,7 +45,7 @@ jobs:
         id: budget
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         shell: bash
         run: |
           attempt=1
@@ -61,7 +61,7 @@ jobs:
           reason=""
           if [[ "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
             reason=limit_exhausted
-          elif [[ -z "$KIMI_API_KEY" ]]; then
+          elif [[ -z "$OPENCODE_API_KEY" ]]; then
             reason=infra
           fi
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
@@ -72,10 +72,10 @@ jobs:
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
-          model: kimi-code-plan-global/kimi-for-coding
-          variant: max
+          model: opencode/deepseek-v4.1-flash
+          variant: high
           mentions: /opencode,/oc
           share: false
 

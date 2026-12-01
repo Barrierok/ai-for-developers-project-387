@@ -200,7 +200,7 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 - **События**: создание комментария — `issue_comment` (комментарий в issue или PR) и `pull_request_review_comment` (комментарий к коду в PR).
 - **Команды**: комментарий должен содержать `/oc` или `/opencode`; остальной текст — задание агенту (например, `/oc explain this issue` или `/oc дополни README и создай PR`).
 - **Доверенные авторы**: агент запускается только для комментариев с `author_association` `OWNER`, `MEMBER` или `COLLABORATOR`; комментарии остальных участников игнорируются.
-- **Модель**: `kimi-code-plan-global/kimi-for-coding`, ключ `KIMI_API_KEY` хранится в секретах репозитория; публикация сессий выключена (`share: false`).
+- **Модель**: `opencode/deepseek-v4.1-flash`, ключ `OPENCODE_API_KEY` хранится в секретах репозитория; публикация сессий выключена (`share: false`).
 - **Безопасность и ограничения**: модельный job получает `actions: read`, `contents: read`, `id-token: write`, `issues: write`, `pull-requests: read`, таймаут — 15 минут; параллельные запуски по одному issue/PR сериализуются через `concurrency` без отмены текущего.
 
 Запуски и логи: [Actions → opencode](https://github.com/Barrierok/ai-for-developers-project-387/actions/workflows/opencode.yml).
@@ -213,7 +213,7 @@ Workflow `.github/workflows/opencode.yml` подключает агента Open
 
 ### Независимое авторевью PR
 
-`.github/workflows/opencode-review.yml` запускается на открытие и обновление недрафтовых PR из веток этого репозитория, если автор — владелец репозитория или `opencode-agent[bot]`. Недоверенные fork-PR пропускаются и не получают `KIMI_API_KEY`; `pull_request_target` и OIDC здесь не используются.
+`.github/workflows/opencode-review.yml` запускается на открытие и обновление недрафтовых PR из веток этого репозитория, если автор — владелец репозитория или `opencode-agent[bot]`. Недоверенные fork-PR пропускаются и не получают `OPENCODE_API_KEY`; `pull_request_target` и OIDC здесь не используются.
 
 Обычный `opencode run --agent reviewer` читает diff, обсуждение, результаты CI, связанные issues и [критерии календаря](./REVIEW.md). Инструкции и разрешённые read-only команды Git и `gh` записаны в `.opencode/agents/reviewer.md` — это поддерживаемый CLI способ ограничить агента. Вызов ограничен 480 секундами; из JSONL извлекается только итоговый Markdown. Отдельный шаг публикует его через `gh pr comment`. Права: чтение кода, issues, Actions, checks и statuses, запись только в PR; таймаут job — 10 минут. `concurrency` отменяет устаревшее ревью того же PR.
 

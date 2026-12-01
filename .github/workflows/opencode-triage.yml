@@ -35,10 +35,10 @@ jobs:
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a # latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
-          model: kimi-code-plan-global/kimi-for-coding
-          variant: max
+          model: opencode/deepseek-v4.1-flash
+          variant: high
           share: false
           prompt: |
             Разбери обращение по скиллу triage, предложи следующий шаг, код пока не меняй.

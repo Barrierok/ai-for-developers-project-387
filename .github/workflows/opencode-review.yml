@@ -47,11 +47,11 @@ jobs:
       - name: Review with OpenCode CLI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level info --model kimi-code-plan-global/kimi-for-coding#max --agent reviewer --format json \
+          timeout -k 10s 480s ./node_modules/.bin/opencode run --print-logs --log-level info --model opencode/deepseek-v4.1-flash#high --agent reviewer --format json \
             --file REVIEW.md \
             "Review PR #$PR_NUMBER in $GITHUB_REPOSITORY. Follow your agent instructions and return the review as Markdown." \
             < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
