@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/Barrierok/ai-for-developers-project-387/compare/v1.1.0...v1.2.0) (2026-12-01)
+
+
+### Features
+
+* **auth:** ограничить доступ к админке ([#28](https://github.com/Barrierok/ai-for-developers-project-387/issues/28), [#32](https://github.com/Barrierok/ai-for-developers-project-387/issues/32), [#33](https://github.com/Barrierok/ai-for-developers-project-387/issues/33)) ([#35](https://github.com/Barrierok/ai-for-developers-project-387/issues/35)) ([af479a0](https://github.com/Barrierok/ai-for-developers-project-387/commit/af479a04ad15b5a37321864078dcf70353c47beb))
+
+
+### Bug Fixes
+
+* **ci:** публиковать отказ бюджета без checkout ([#41](https://github.com/Barrierok/ai-for-developers-project-387/issues/41)) ([1ac1300](https://github.com/Barrierok/ai-for-developers-project-387/commit/1ac1300a1fa9c32e4fe93102289926aa0a568fa6))
+* **ci:** разрешить агенту обновлять PR ([#37](https://github.com/Barrierok/ai-for-developers-project-387/issues/37)) ([f2571ba](https://github.com/Barrierok/ai-for-developers-project-387/commit/f2571bab51ce497213e7619e4747ea60090be6b2))
+* **ci:** считать бюджет запусков по номеру PR ([#38](https://github.com/Barrierok/ai-for-developers-project-387/issues/38)) ([d5e31cb](https://github.com/Barrierok/ai-for-developers-project-387/commit/d5e31cbd561953a4546ccbaa097172ade7415442))
+* **ci:** увеличить таймаут авторевью ([#39](https://github.com/Barrierok/ai-for-developers-project-387/issues/39)) ([ab81b32](https://github.com/Barrierok/ai-for-developers-project-387/commit/ab81b321a5c740934eddf6343b542ca79818cbda))
+* **ci:** ускорить независимое авторевью ([#40](https://github.com/Barrierok/ai-for-developers-project-387/issues/40)) ([d9f769e](https://github.com/Barrierok/ai-for-developers-project-387/commit/d9f769ee1354825e2bd56071275c406c66550abb))
+* **github:** вернуть исходный OpenCode action ([#30](https://github.com/Barrierok/ai-for-developers-project-387/issues/30)) ([#31](https://github.com/Barrierok/ai-for-developers-project-387/issues/31)) ([b0103c3](https://github.com/Barrierok/ai-for-developers-project-387/commit/b0103c3e00e75bd3f87f54c4283c5e81f36c54b9))
+* **github:** стабилизировать OpenCode и задать max effort ([#25](https://github.com/Barrierok/ai-for-developers-project-387/issues/25), [#26](https://github.com/Barrierok/ai-for-developers-project-387/issues/26)) ([#27](https://github.com/Barrierok/ai-for-developers-project-387/issues/27)) ([758ea89](https://github.com/Barrierok/ai-for-developers-project-387/commit/758ea898ccbf4d1a1ba32d0cce10778728ecd85b))
+
 ## [1.1.0](https://github.com/Barrierok/ai-for-developers-project-387/compare/v1.0.0...v1.1.0) (2026-11-29)
 
 
