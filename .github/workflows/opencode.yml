@@ -51,8 +51,12 @@ jobs:
           head_repo=$(
             gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.repo.full_name
           )
-          HEAD_REPOSITORY="$head_repo" node scripts/pr-source.mjs
-          echo "PR=$PR_NUMBER head_repo=$head_repo expected=$GITHUB_REPOSITORY"
+          if [[ "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
+            echo "fork=true" >> "$GITHUB_OUTPUT"
+            echo "PR=$PR_NUMBER head_repo=$head_repo expected=$GITHUB_REPOSITORY reason=untrusted_fork"
+          else
+            echo "fork=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check PR budget before model
         id: budget
