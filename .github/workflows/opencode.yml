@@ -41,11 +41,29 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Check PR source before model
+        id: source
+        if: env.IS_PR == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          head_repo=$(
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.repo.full_name
+          )
+          if [[ "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
+            echo "fork=true" >> "$GITHUB_OUTPUT"
+            echo "PR=$PR_NUMBER head_repo=$head_repo expected=$GITHUB_REPOSITORY reason=untrusted_fork"
+          else
+            echo "fork=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Check PR budget before model
         id: budget
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          FORK: ${{ steps.source.outputs.fork }}
         shell: bash
         run: |
           attempt=1
@@ -59,13 +77,15 @@ jobs:
           fi
 
           reason=""
-          if [[ "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
+          if [[ "$FORK" == "true" ]]; then
+            reason=untrusted_fork
+          elif [[ "$attempt" -gt "$PR_RUN_LIMIT" ]]; then
             reason=limit_exhausted
           elif [[ -z "$OPENCODE_API_KEY" ]]; then
             reason=infra
           fi
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
-          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT reason=${reason:-none}"
+          echo "PR=$PR_NUMBER attempt=$attempt/$PR_RUN_LIMIT fork=${FORK:-false} reason=${reason:-none}"
 
       - name: Run OpenCode
         if: steps.budget.outcome == 'success' && steps.budget.outputs.reason == ''
