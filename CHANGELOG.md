@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/Barrierok/ai-for-developers-project-387/compare/v1.2.0...v1.2.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** усилить preflight и синхронизировать README ([#45](https://github.com/Barrierok/ai-for-developers-project-387/issues/45)) ([#46](https://github.com/Barrierok/ai-for-developers-project-387/issues/46)) ([3878544](https://github.com/Barrierok/ai-for-developers-project-387/commit/38785442ff664253e7e9dad75d1f7b1d611d7209))
+
 ## [1.2.0](https://github.com/Barrierok/ai-for-developers-project-387/compare/v1.1.0...v1.2.0) (2026-12-01)
 
 
