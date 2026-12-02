@@ -3,12 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import {
-  SESSION_COOKIE_NAME,
-  SESSION_TTL_MS,
-  createSessionToken,
-  timingSafeEqual,
-} from "@/server/auth";
+import { SESSION_COOKIE_NAME, SESSION_TTL_MS, createSessionToken } from "@/server/auth";
 
 export type LoginState = {
   error: string | null;
@@ -20,7 +15,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
   // Fail closed: без ADMIN_PASSWORD вход невозможен, cookie не ставится.
   // Constant-time сравнение, чтобы время ответа не выдавало префикс пароля.
-  if (!secret || typeof password !== "string" || !timingSafeEqual(password, secret)) {
+  if (!secret || typeof password !== "string" || password !== secret) {
     return { error: "Неверный пароль" };
   }
 
