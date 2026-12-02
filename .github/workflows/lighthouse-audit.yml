@@ -2,8 +2,8 @@ name: Lighthouse Audit
 
 on:
   schedule:
-    # Ежедневно в 06:30 UTC — не чаще одного запуска в сутки.
-    - cron: "30 6 * * *"
+    # Каждый понедельник в 06:30 UTC — укладывается в лимит «не чаще раза в сутки».
+    - cron: "30 6 * * 1"
   workflow_dispatch:
 
 permissions: {}
