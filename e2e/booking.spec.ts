@@ -11,10 +11,11 @@ const guest = {
 const adminPassword = process.env.ADMIN_PASSWORD ?? "e2e-owner-password";
 
 const daysCalendar = (page: Page) => page.getByRole("group", { name: "Дни окна записи" });
+const allCounterTexts = Array.from({ length: 100 }, (_, count) => formatPlaces(count));
 
 const expectCountersReadable = async (calendar: Locator) => {
   // Единственный источник текста счётчика — formatPlaces (SPEC §7.1).
-  const expectedCounters = new Set(Array.from({ length: 100 }, (_, count) => formatPlaces(count)));
+  const expectedCounters = new Set(allCounterTexts);
 
   const counters = await calendar.getByRole("button").evaluateAll((buttons) =>
     buttons.map((button) => {
@@ -45,6 +46,32 @@ const expectCountersReadable = async (calendar: Locator) => {
     expect(counter.insideButton).toBe(true);
     expect(counter.notClipped).toBe(true);
   }
+};
+
+const expectEveryCounterVariantFits = async (calendar: Locator) => {
+  const { maxHeight, lineHeight } = await calendar
+    .getByRole("button")
+    .first()
+    .evaluate((button, texts) => {
+      const spans = button.querySelectorAll("span");
+      const counter = spans[spans.length - 1];
+      const original = counter.textContent ?? "";
+      let maxCounterHeight = 0;
+
+      for (const text of texts) {
+        counter.textContent = text;
+        maxCounterHeight = Math.max(maxCounterHeight, counter.getBoundingClientRect().height);
+      }
+
+      counter.textContent = original;
+
+      return {
+        maxHeight: maxCounterHeight,
+        lineHeight: Number.parseFloat(getComputedStyle(counter).lineHeight),
+      };
+    }, allCounterTexts);
+
+  expect(maxHeight).toBeLessThanOrEqual(lineHeight + 2);
 };
 
 const loginAsOwner = async (page: Page) => {
@@ -331,10 +358,27 @@ test.describe("календарь ниже порога сетки", () => {
   });
 });
 
-test.describe("календарь на пороге сетки", () => {
-  test.use({ viewport: { width: 520, height: 800 } });
+test.describe("календарь на границе сетки", () => {
+  test("на 517px остаётся лентой", async ({ page }) => {
+    await page.setViewportSize({ width: 517, height: 800 });
+    await page.goto("/booking");
 
-  test("на 520px счётчик каждой карточки остаётся в одну строку", async ({ page }) => {
+    const calendar = daysCalendar(page);
+    await expect(calendar).toBeVisible();
+
+    const rows = await calendar
+      .getByRole("button")
+      .evaluateAll(
+        (buttons) =>
+          new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().y))).size,
+      );
+    expect(rows).toBe(1);
+
+    await expectCountersReadable(calendar);
+  });
+
+  test("на 518px становится сеткой и вмещает все варианты счётчика", async ({ page }) => {
+    await page.setViewportSize({ width: 518, height: 800 });
     await page.goto("/booking");
 
     const calendar = daysCalendar(page);
@@ -349,5 +393,6 @@ test.describe("календарь на пороге сетки", () => {
     expect(rows).toBe(2);
 
     await expectCountersReadable(calendar);
+    await expectEveryCounterVariantFits(calendar);
   });
 });
